@@ -1,23 +1,27 @@
 import { useState } from 'react';
-import { REAPER_ALT, REAPER_IMG } from '../data/site';
+import { useContent } from '../content/context';
 
 // Hotspots placed on the product photo (percent of image width / height).
-const PARTS = [
-  { id: 'dividers', x: 14, y: 52, title: 'Four crop dividers', text: 'Pointed dividers separate the rows and guide the standing crop into the cutter, so several rows are cut in one pass.' },
-  { id: 'cutter', x: 41, y: 66, title: 'Chain-driven cutter', text: 'A chain-driven cutting mechanism behind the dividers cuts the stalks as you walk forward.' },
-  { id: 'body', x: 61, y: 38, title: 'Electric drive', text: 'The main body carries the electric drive, powered by a 48V 100Ah lithium battery. No engine, no fuel tank.' },
-  { id: 'wheels', x: 58, y: 82, title: 'Treaded field tyres', text: 'Large treaded tyres keep grip on soft and uneven field soil.' },
-  { id: 'handle', x: 90, y: 22, title: 'Push handle', text: 'A tall push handle with rubber grips lets one person steer the reaper while walking behind it.' },
+// Hotspot positions on the product photo (percent of width / height), in order.
+// The titles and descriptions come from Admin → Website → The Reaper.
+const SPOTS = [
+  { x: 14, y: 52 },
+  { x: 41, y: 66 },
+  { x: 61, y: 38 },
+  { x: 58, y: 82 },
+  { x: 90, y: 22 },
 ];
 
 export default function Anatomy() {
-  const [active, setActive] = useState(PARTS[0].id);
-  const part = PARTS.find((p) => p.id === active);
+  const { c } = useContent();
+  const PARTS = c.reaper.parts.items.slice(0, SPOTS.length).map((p, i) => ({ ...p, id: String(i), ...SPOTS[i] }));
+  const [active, setActive] = useState('0');
+  const part = PARTS.find((p) => p.id === active) || PARTS[0];
 
   return (
     <div className="anatomy">
       <div className="anatomy-stage">
-        <img src={REAPER_IMG} width="1200" height="675" loading="lazy" alt={REAPER_ALT} />
+        <img src={c.business.reaperImage} width="1200" height="675" loading="lazy" alt={c.business.reaperAlt} />
         {PARTS.map((p, i) => (
           <button
             type="button"
@@ -43,9 +47,9 @@ export default function Anatomy() {
             </li>
           ))}
         </ol>
-        <div className="anatomy-detail" key={part.id} aria-live="polite">
-          <h3>{part.title}</h3>
-          <p>{part.text}</p>
+        <div className="anatomy-detail" key={part?.id} aria-live="polite">
+          <h3>{part?.title}</h3>
+          <p>{part?.text}</p>
         </div>
       </div>
     </div>

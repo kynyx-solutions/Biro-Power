@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { REAPER_IMG } from '../data/site';
+import { useContent } from '../content/context';
 
 const FIELD_HOURS = 8; // run time per charge
 const CHARGE_HOURS = 4; // full charging time
@@ -56,6 +56,7 @@ const JUMPS = [
 ];
 
 export default function DayInTheField() {
+  const REAPER_IMG = useContent().c.business.reaperImage;
   const [t, setT] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [moving, setMoving] = useState(false);

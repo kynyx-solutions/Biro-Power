@@ -1,3 +1,26 @@
 {
-  "rewrites": [{ "source": "/((?!assets/|images/|favicon).*)", "destination": "/index.html" }]
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api" },
+    { "source": "/sitemap.xml", "destination": "/api/seo/sitemap.xml" },
+    { "source": "/robots.txt", "destination": "/api/seo/robots.txt" },
+    { "source": "/admin", "destination": "/admin/index.html" },
+    { "source": "/admin/(.*)", "destination": "/admin/index.html" },
+    { "source": "/", "destination": "/api/render?path=/" },
+    { "source": "/((?!assets/|images/|favicon|apple-touch-icon|app\\.html).*)", "destination": "/api/render?path=/$1" }
+  ],
+  "functions": {
+    "api/index.js": { "maxDuration": 15, "includeFiles": "{server/**,src/content/**}" }
+  },
+  "headers": [
+    { "source": "/api/(.*)", "headers": [{ "key": "Cache-Control", "value": "no-store" }] },
+    { "source": "/app.html", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] },
+    {
+      "source": "/admin(.*)",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
+    }
+  ]
 }

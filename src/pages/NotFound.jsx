@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { PageHero } from '../components/common';
 
 export default function NotFound() {
-  usePageMeta('Page not found | Byjo by Biro Power', 'This page does not exist.');
+  usePageMeta(null, { title: 'Page not found | Byjo by Biro Power', description: 'This page does not exist.', noindex: true });
   return (
     <PageHero eyebrow="404" title={<>Page not<br /><span>found</span></>} lede="This page doesn't exist or has moved.">
       <div className="cta-row" style={{ marginTop: 28 }}>

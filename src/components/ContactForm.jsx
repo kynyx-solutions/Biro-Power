@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { EMAIL, WHATSAPP_NUMBER } from '../data/site';
+import { useContent } from '../content/context';
 
 const DISTRICTS = [
   'Araria', 'Arwal', 'Aurangabad', 'Banka', 'Begusarai', 'Bhagalpur', 'Bhojpur', 'Buxar', 'Darbhanga', 'East Champaran',
@@ -10,7 +10,7 @@ const DISTRICTS = [
 const ROLES = ['Farmer', 'FPO / cooperative', 'Custom hiring centre', 'Other'];
 const NEEDS = ['Price', 'Field demo', 'Spare parts & service', 'Bulk order'];
 
-const empty = { name: '', phone: '', district: '', role: 'Farmer', needs: ['Price'], land: '', message: '' };
+const empty = { name: '', phone: '', district: '', role: 'Farmer', needs: ['Price'], land: '', message: '', website: '' };
 
 // Indian mobile: 10 digits starting 6-9, with optional +91 / 0 prefix.
 function cleanPhone(v) {
@@ -19,6 +19,9 @@ function cleanPhone(v) {
 }
 
 export default function ContactForm() {
+  const { c, links } = useContent();
+  const EMAIL = c.business.email;
+  const WHATSAPP_NUMBER = links.whatsappNumber;
   const [f, setF] = useState(empty);
   const [errors, setErrors] = useState({});
   const [sent, setSent] = useState(false);
@@ -53,6 +56,19 @@ export default function ContactForm() {
     return lines.join('\n');
   };
 
+  // Save the enquiry as a lead in the admin dashboard. Fire-and-forget with keepalive, so
+  // WhatsApp / email can open immediately (popup blockers need the click to open them directly).
+  const saveLead = () => {
+    try {
+      fetch('/api/leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...f, phone: cleanPhone(f.phone), website: f.website }),
+        keepalive: true,
+      }).catch(() => {});
+    } catch { /* never block the enquiry */ }
+  };
+
   const sendWhatsApp = (e) => {
     e.preventDefault();
     if (!validate()) {
@@ -60,11 +76,13 @@ export default function ContactForm() {
       if (first) first.focus();
       return;
     }
+    saveLead();
     window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(messageText())}`, '_blank', 'noopener');
     setSent(true);
   };
   const sendEmail = () => {
     if (!validate()) return;
+    saveLead();
     const subject = `Byjo reaper enquiry: ${f.name.trim()}, ${f.district}`;
     window.location.href = `mailto:${EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(messageText())}`;
     setSent(true);
@@ -84,8 +102,8 @@ export default function ContactForm() {
   return (
     <form className="cf" onSubmit={sendWhatsApp} noValidate>
       <div className="cf-head">
-        <h3>Send us your details</h3>
-        <p>We&apos;ll call you back with the price or to fix a field demo.</p>
+        <h3>{c.contact.form.title}</h3>
+        <p>{c.contact.form.subtitle}</p>
       </div>
 
       <div className="cf-row">
@@ -145,6 +163,9 @@ export default function ContactForm() {
         <span>Message (optional)</span>
         <textarea rows="3" value={f.message} onChange={set('message')} placeholder="Anything else you'd like to tell us" />
       </label>
+
+      {/* Hidden from people; bots that fill every field get ignored by the server. */}
+      <input type="text" name="website" value={f.website} onChange={set('website')} tabIndex={-1} autoComplete="off" aria-hidden="true" className="cf-hp" />
 
       <div className="cf-actions">
         <button type="submit" className="btn btn-wa">

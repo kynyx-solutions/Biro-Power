@@ -45,3 +45,5 @@ coverage/
 # Mac resource files
 .AppleDouble
 .LSOverride
+# Local admin database (PGlite)
+server/.data/

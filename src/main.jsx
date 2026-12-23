@@ -4,11 +4,17 @@ import { BrowserRouter } from 'react-router-dom'
 import './index.css'
 import './styles.css'
 import App from './App.jsx'
+import ContentProvider from './content/ContentProvider'
+import { initPreview } from './lib/preview'
+
+initPreview()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <BrowserRouter>
-      <App />
-    </BrowserRouter>
+    <ContentProvider>
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    </ContentProvider>
   </StrictMode>,
 )

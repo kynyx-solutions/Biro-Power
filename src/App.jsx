@@ -8,6 +8,9 @@ import About from './pages/About';
 import Faq from './pages/Faq';
 import Contact from './pages/Contact';
 import NotFound from './pages/NotFound';
+import Blog from './pages/Blog';
+import BlogPost from './pages/BlogPost';
+import CustomPage from './pages/CustomPage';
 
 export default function App() {
   return (
@@ -20,6 +23,9 @@ export default function App() {
         <Route path="about" element={<About />} />
         <Route path="faq" element={<Faq />} />
         <Route path="contact" element={<Contact />} />
+        <Route path="blog" element={<Blog />} />
+        <Route path="blog/:slug" element={<BlogPost />} />
+        <Route path=":slug" element={<CustomPage />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

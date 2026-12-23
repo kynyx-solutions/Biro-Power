@@ -1,21 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { ADDRESS, EMAIL, NAV, PHONE_HREF, PHONE_LABEL, WHATSAPP_HREF } from '../data/site';
+import { NAV } from '../data/site';
+import { useContent } from '../content/context';
+import SeoExtras from './SeoExtras';
+import { exitPreview, inPreview } from '../lib/preview';
 
 // Fade sections in as they scroll into view, and stagger the children of `.stagger` groups.
-// Re-runs on every page change.
+// Re-runs on every page change, and picks up sections that appear later (blocks loaded from the API).
 function useReveal(pathname) {
   useEffect(() => {
-    document.querySelectorAll('.stagger').forEach((group) => {
-      Array.from(group.children).forEach((child, i) => child.style.setProperty('--i', i));
-    });
-    const els = Array.from(document.querySelectorAll('.reveal:not(.in-view), .stagger:not(.in-view)'));
-    if (!els.length) return;
-    if (!('IntersectionObserver' in window)) {
-      els.forEach((el) => el.classList.add('in-view'));
-      return;
-    }
-    const io = new IntersectionObserver(
+    const hasIO = 'IntersectionObserver' in window;
+    const io = hasIO && new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
@@ -26,8 +21,29 @@ function useReveal(pathname) {
       },
       { threshold: 0.12, rootMargin: '0px 0px -40px 0px' }
     );
-    els.forEach((el) => io.observe(el));
-    return () => io.disconnect();
+    const seen = new WeakSet();
+    const scan = () => {
+      document.querySelectorAll('.stagger').forEach((group) => {
+        Array.from(group.children).forEach((child, i) => child.style.setProperty('--i', i));
+      });
+      document.querySelectorAll('.reveal:not(.in-view), .stagger:not(.in-view)').forEach((el) => {
+        if (seen.has(el)) return;
+        seen.add(el);
+        if (io) io.observe(el);
+        else el.classList.add('in-view');
+      });
+    };
+    scan();
+    let raf = 0;
+    const mo = new MutationObserver(() => {
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; scan(); });
+    });
+    mo.observe(document.getElementById('root') || document.body, { childList: true, subtree: true });
+    return () => {
+      mo.disconnect();
+      if (io) io.disconnect();
+      cancelAnimationFrame(raf);
+    };
   }, [pathname]);
 }
 
@@ -58,6 +74,15 @@ function useScrollChrome() {
 }
 
 export default function Layout() {
+  const { c, links } = useContent();
+  // Custom pages marked "show in menu" go before Contact.
+  const custom = (c.navPages || []).map((p) => ({ to: `/${p.slug}`, label: p.label }));
+  const MENU = [...NAV.slice(0, -1), ...custom, NAV[NAV.length - 1]];
+  const PHONE_HREF = links.phoneHref;
+  const PHONE_LABEL = c.business.phoneLabel;
+  const WHATSAPP_HREF = links.whatsappHref;
+  const EMAIL = c.business.email;
+  const ADDRESS = c.business.address;
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -91,7 +116,7 @@ export default function Layout() {
             <img className="brand-logo" src="/images/byjo-logo.webp" width="640" height="433" alt="Byjo" />
           </Link>
           <nav className="nav-links" aria-label="Main">
-            {NAV.map((item) => (
+            {MENU.map((item) => (
               <NavLink key={item.to} to={item.to}>{item.label}</NavLink>
             ))}
           </nav>
@@ -110,7 +135,7 @@ export default function Layout() {
         <div id="mobile-menu" className={`mobile-menu${menuOpen ? ' open' : ''}`} hidden={!menuOpen}>
           <nav aria-label="Mobile">
             <NavLink to="/" end>Home</NavLink>
-            {NAV.map((item) => (
+            {MENU.map((item) => (
               <NavLink key={item.to} to={item.to}>{item.label}</NavLink>
             ))}
           </nav>
@@ -118,6 +143,13 @@ export default function Layout() {
         </div>
       </header>
 
+      <SeoExtras />
+      {inPreview() && (
+        <div className="preview-bar" role="status">
+          <span><b>Preview</b> · You are seeing unpublished changes. Visitors still see the live website.</span>
+          <button type="button" onClick={exitPreview}>Exit preview</button>
+        </div>
+      )}
       <main id="main" key={pathname} className="page-enter">
         <Outlet />
       </main>
@@ -130,12 +162,12 @@ export default function Layout() {
                 <img className="brand-logo brand-logo-lg" src="/images/byjo-logo-light.webp" width="640" height="433" alt="Byjo" loading="lazy" />
                 <span className="brand-sub">by Biro<br />Power</span>
               </Link>
-              <p className="footer-tag">The battery harvester reaper built in Bihar for small farmers. 8 hours on one charge.</p>
+              <p className="footer-tag">{c.business.footerTagline}</p>
             </div>
             <div>
               <h4>Pages</h4>
               <ul>
-                {NAV.map((item) => (
+                {MENU.map((item) => (
                   <li key={item.to}><Link to={item.to}>{item.label}</Link></li>
                 ))}
               </ul>
@@ -150,7 +182,7 @@ export default function Layout() {
             </div>
           </div>
           <div className="foot">
-            <div>© 2026 Biro Power Private Limited · CIN U31900BR2021PTC049916 · Byjo is a trademark of Biro Power.</div>
+            <div>© {new Date().getFullYear()} {c.business.companyName} · CIN {c.business.cin} · {c.business.brand} is a trademark of Biro Power.</div>
             <div className="made-by">
               Made with <span className="heart" role="img" aria-label="love">❤️</span> by{' '}
               <a href="https://kynyx.com" target="_blank" rel="noopener">Kynyx</a>
