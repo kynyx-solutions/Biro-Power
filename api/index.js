@@ -18,5 +18,9 @@ export default function handler(req, res) {
   } else if (!url.pathname.startsWith('/api')) {
     req.url = `/api/render?path=${encodeURIComponent(url.pathname)}`;
   }
+  // Vercel attaches req.query from the visitor's URL, which hides Express's own req.query. Match the new URL.
+  try {
+    Object.defineProperty(req, 'query', { value: Object.fromEntries(new URL(req.url, 'http://local').searchParams), writable: true, configurable: true });
+  } catch { /* routes that matter read the URL directly */ }
   return app(req, res);
 }

@@ -74,7 +74,8 @@ const abs = (base, p) => (/^https?:\/\//.test(p || '') ? p : `${base}${p || '/'}
 router.get('/render', async (req, res) => {
   const host = req.header('x-forwarded-host') || req.header('host');
   const proto = req.protocol; // honours x-forwarded-proto behind Vercel (trust proxy)
-  const path = String(req.query.path || '/').split('?')[0] || '/';
+  // Read from the URL itself: on Vercel, req.query is the visitor's original query string (see api/index.js).
+  const path = String(new URL(req.originalUrl || req.url, 'http://local').searchParams.get('path') || '/').split('?')[0] || '/';
 
   if (!shell) {
     // Production build: app.html. Dev server: index.html.
