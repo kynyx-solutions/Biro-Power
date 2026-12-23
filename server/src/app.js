@@ -33,7 +33,9 @@ app.use('/api', (req, res) => res.status(404).json({ success: false, message: 'N
 app.use((err, req, res, next) => {
   const status = err.status || (err.type === 'entity.parse.failed' ? 400 : 500);
   if (status >= 500) console.error('[api]', err);
-  res.status(status).json({ success: false, message: status >= 500 ? 'Something went wrong on the server.' : err.message });
+  // TEMPORARY (remove after diagnosing the production admin error): show the cause on admin API errors.
+  const detail = status >= 500 && req.path.startsWith('/api/admin') ? ` (${String(err.message || err.code || 'unknown').slice(0, 240)})` : '';
+  res.status(status).json({ success: false, message: status >= 500 ? `Something went wrong on the server.${detail}` : err.message });
 });
 
 export default app;
