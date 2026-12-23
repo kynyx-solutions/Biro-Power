@@ -9,7 +9,7 @@
     { "source": "/((?!assets/|images/|favicon|apple-touch-icon|app\\.html).*)", "destination": "/api?__render=/$1" }
   ],
   "functions": {
-    "api/index.js": { "maxDuration": 15, "includeFiles": "{server/**,src/content/**}" }
+    "api/index.js": { "maxDuration": 15, "includeFiles": "{server/**,src/content/**,dist/app.html}" }
   },
   "headers": [
     { "source": "/api/(.*)", "headers": [{ "key": "Cache-Control", "value": "no-store" }] },

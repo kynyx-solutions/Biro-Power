@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Router } from 'express';
 import { query, httpError, UUID_RE } from '../config/db.js';
 import { getContent, getDraft, getOverrides } from '../content.js';
@@ -64,10 +67,36 @@ router.get('/seo/robots.txt', async (req, res) => {
 });
 
 /* ── Page HTML with the right <head> for crawlers and link previews ──
- * vercel.json sends every page path here. The built app shell (app.html) is fetched from the
- * same deployment once per instance, and the title, description, canonical, Open Graph,
- * robots, Search Console tag, JSON-LD and the saved content are put into it. */
+ * vercel.json sends every page path here. The built app shell (app.html) is loaded once per instance,
+ * and the title, description, canonical, Open Graph, robots, Search Console tag, JSON-LD and the saved
+ * content are put into it. */
 let shell = null;
+const here = path.dirname(fileURLToPath(import.meta.url));
+const isShell = (html) => typeof html === 'string' && html.includes('<div id="root"') && html.includes('</head>');
+
+async function loadShell(req, base) {
+  // On Vercel: the built file is bundled with the function (vercel.json includeFiles).
+  if (process.env.VERCEL) {
+    for (const file of [path.resolve(process.cwd(), 'dist/app.html'), path.resolve(here, '../../../dist/app.html')]) {
+      try {
+        const html = readFileSync(file, 'utf8');
+        if (isShell(html)) return html;
+      } catch { /* try the next one */ }
+    }
+  }
+  // Otherwise fetch it. Never follow redirects: a protected deployment URL answers with a login page.
+  const host = req.header('x-forwarded-host') || req.header('host');
+  const origins = [...new Set([base, `${req.protocol}://${host}`].filter(Boolean))];
+  for (const origin of origins) {
+    for (const file of ['/app.html', '/index.html']) {
+      const r = await fetch(`${origin}${file}`, { redirect: 'manual' }).catch(() => null);
+      if (!r?.ok) continue;
+      const html = await r.text();
+      if (isShell(html)) return html;
+    }
+  }
+  return null;
+}
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const abs = (base, p) => (/^https?:\/\//.test(p || '') ? p : `${base}${p || '/'}`);
 
@@ -75,20 +104,16 @@ router.get('/render', async (req, res) => {
   const host = req.header('x-forwarded-host') || req.header('host');
   const proto = req.protocol; // honours x-forwarded-proto behind Vercel (trust proxy)
   // Read from the URL itself: on Vercel, req.query is the visitor's original query string (see api/index.js).
-  const path = String(new URL(req.originalUrl || req.url, 'http://local').searchParams.get('path') || '/').split('?')[0] || '/';
+  const pagePath = String(new URL(req.originalUrl || req.url, 'http://local').searchParams.get('path') || '/').split('?')[0] || '/';
 
+  const { c, overrides } = await getContent();
   if (!shell) {
-    // Production build: app.html. Dev server: index.html.
-    for (const file of ['/app.html', '/index.html']) {
-      const r = await fetch(`${proto}://${host}${file}`).catch(() => null);
-      if (r?.ok) { shell = await r.text(); break; }
-    }
+    shell = await loadShell(req, siteBase(c));
     if (!shell) throw httpError(502, 'App shell not found.');
   }
 
-  const { c, overrides } = await getContent();
-  const page = PAGES.find((p) => p.path === path.replace(/\/+$/, '') || (p.path === '/' && path === '/'));
-  const dyn = page ? null : await findForRender(path);
+  const page = PAGES.find((p) => p.path === pagePath.replace(/\/+$/, '') || (p.path === '/' && pagePath === '/'));
+  const dyn = page ? null : await findForRender(pagePath);
   const g = c.seo.global;
   const base = siteBase(c) || `${proto}://${host}`;
   let title, description, noindex, url, image, ld;
@@ -129,7 +154,7 @@ router.get('/render', async (req, res) => {
     title = page ? s.title || g.siteName : `Page not found | ${g.siteName}`;
     description = page ? s.description || '' : 'This page does not exist.';
     noindex = !page || s.noindex;
-    url = abs(base, page?.path || path);
+    url = abs(base, page?.path || pagePath);
     image = abs(base, s.ogImage || g.defaultOgImage);
     ld = JSON.stringify(structuredData(c, page?.key)).replace(/</g, '\\u003c');
   }
